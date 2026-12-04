@@ -13,7 +13,12 @@ use Taxmod\Core\Import\Mail\ShopMailParser;
  */
 final class Plugin
 {
-    public const VERSION = '0.0.2';
+    public const VERSION = '0.0.3';
+    /**
+     * The oldest modeller this release stands on (U3, W1-07): the gate asks it and the notice names it, so the two cannot
+     * drift. A plain string — read before the modeller is loaded, it must name none of its classes (outage of 26.11.2026).
+     */
+    public const MIN_MODELLER = '0.2.120';
     public const TAB     = 'dpd';
 
     public static function boot(): void
@@ -21,10 +26,14 @@ final class Plugin
         add_action('plugins_loaded', static function (): void {
             load_plugin_textdomain('taxapidpd', false, dirname(plugin_basename(dirname(__DIR__, 2) . '/wp-tax-api-dpd.php')) . '/languages');
 
-            // The contract lives in the modeller; without it there is nothing to register with.
-            if (! class_exists(ShopMailParser::class)) {
+            // The contract lives in the modeller (MIN_MODELLER or later); without it there is nothing to register with.
+            if (! class_exists(ShopMailParser::class) || ! class_exists(\Taxmod\WordPress\Plugin::class, false) || version_compare(\Taxmod\WordPress\Plugin::VERSION, self::MIN_MODELLER, '<')) {
                 add_action('admin_notices', static fn () => print '<div class="notice notice-warning"><p><strong>Taxmod DPD:</strong> '
-                    . esc_html__('needs the Taxonomy Modeller 0.2.120 or later and Taxmod Mail 0.6.0 or later.', 'taxapidpd') . '</p></div>');
+                    . esc_html(sprintf(
+                        /* translators: %s: the oldest Taxonomy Modeller version this module runs with */
+                        __('needs the Taxonomy Modeller %s or later and Taxmod Mail 0.6.0 or later.', 'taxapidpd'),
+                        self::MIN_MODELLER
+                    )) . '</p></div>');
 
                 return;
             }
